@@ -1,5 +1,7 @@
 # DeepSearch - AI-Powered Content Research Assistant
 
+[![CI](https://github.com/abhayraj-ai/ai-web-research-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/abhayraj-ai/ai-web-research-assistant/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 DeepSearch is an advanced content research assistant that combines the power of AI with real-time web search capabilities to help content creators, researchers, and professionals gather and analyze information efficiently.
 
 ## 🚀 Features
@@ -50,6 +52,18 @@ DeepSearch is an advanced content research assistant that combines the power of 
 - **Package Manager**: npm/yarn
 - **Type Checking**: TypeScript
 - **Code Quality**: ESLint
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[User] --> UI[Next.js chat UI]
+    UI -->|query| T[/api/tavily: web search/]
+    T --> TV[(Tavily API)]
+    UI -->|results + history| D[/api/deepseek: analysis/]
+    D --> DS[(DeepSeek API)]
+    D -->|streamed report| UI
+```
 
 ## 📦 Installation
 
@@ -193,3 +207,7 @@ When conducting research, the interface shows:
 - Full data view options
 
 The interface maintains a clean, professional look while providing detailed information and real-time feedback on the research process.
+
+## Security
+
+Please report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
