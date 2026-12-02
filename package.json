@@ -6,9 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "capability:sync": "node scripts/capability.mjs sync --server-dir src/capability",
+    "capability:check": "node scripts/capability.mjs check --server-dir src/capability"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "firebase": "^13.4.0",
     "framer-motion": "^12.43.0",
     "lucide-react": "^1.85.0",
@@ -16,17 +21,21 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^9.0.1",
-    "remark-gfm": "^4.0.0"
+    "remark-gfm": "^4.0.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   },
   "overrides": {
     "@grpc/grpc-js": "^1.14.7"

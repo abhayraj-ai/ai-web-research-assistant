@@ -121,6 +121,25 @@ flowchart LR
    - Click source links for original content
    - View full data exports
 
+## 🔌 Use as an agent-hub capability
+
+This app is also an MCP server, so [agent-hub](https://github.com/abhayraj-ai/agent-hub) and any MCP client can call it as a tool. It follows the [capability template](https://github.com/abhayraj-ai/agent-capability-template).
+
+| Tool | What it does | Side effects |
+|---|---|---|
+| `search_web` | Top web results with titles, URLs and snippets (about 5 s) | Reads the web |
+| `research_topic` | A 120–300 word brief with numbered citations and a source list (15–40 s) | Reads the web |
+
+- **Endpoint:** `POST /api/mcp` (Streamable HTTP, stateless) with `Authorization: Bearer <token>`. Set the accepted tokens in `CAPABILITY_TOKENS`; the endpoint refuses every request while it is empty.
+- **Contract:** [`capability.json`](capability.json) declares the tools and their side effects; [`skills/web-research/SKILL.md`](skills/web-research/SKILL.md) tells an agent when to use each one; [`evals/cases.json`](evals/cases.json) holds the checks the hub runs against a deployment.
+- **Health:** `GET /api/health` reports whether the keys are set, never their values.
+- **Safety:** web content is passed to the model inside `<source>` tags with an instruction to ignore anything it says, and only `http(s)` links are kept.
+
+```bash
+npm test                  # MCP contract, tools (with mocked APIs) and auth
+npm run capability:check  # validates capability.json and evals against the hub schema
+```
+
 ## 🔄 Development Workflow
 
 1. **Local Development**:
