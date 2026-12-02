@@ -139,6 +139,7 @@ describe("/api/mcp auth", () => {
 
   it("fails closed without CAPABILITY_TOKENS and rejects bad tokens", async () => {
     vi.stubEnv("CAPABILITY_TOKENS", "");
+    vi.stubEnv("CAPABILITY_TRUSTED_CALLERS", "");
     expect((await createMcpRoute(capability).POST(request("Bearer x"))).status).toBe(503);
     vi.stubEnv("CAPABILITY_TOKENS", "good");
     expect((await createMcpRoute(capability).POST(request("Bearer bad"))).status).toBe(401);

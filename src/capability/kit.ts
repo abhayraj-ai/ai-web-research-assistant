@@ -5,16 +5,18 @@
  *
  * It provides:
  *   - an MCP server over Streamable HTTP, stateless, for serverless hosting,
- *   - bearer-token auth that fails closed when CAPABILITY_TOKENS is unset,
+ *   - caller auth that fails closed: a bearer token from CAPABILITY_TOKENS, or a
+ *     Vercel OIDC token from a project listed in CAPABILITY_TRUSTED_CALLERS,
  *   - skills published as MCP resources at skill://<capability-id>/<skill>,
  *   - a health route that reports configuration without exposing secrets.
  */
 import { timingSafeEqual } from "node:crypto";
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
-export const KIT_VERSION = "1.0.0";
+export const KIT_VERSION = "1.1.0";
 
 export interface CapabilityDefinition {
   /** Must equal `id` in capability.json. */
@@ -73,6 +75,66 @@ function bearerMatches(header: string | null, allowed: string[]): boolean {
   return ok;
 }
 
+/**
+ * CAPABILITY_TRUSTED_CALLERS="team_abc123/agent-hub,team_abc123/other-project"
+ * lists the Vercel projects (team id / project name) whose production
+ * functions may call this capability with their Vercel OIDC token. No secret
+ * is shared: the token is signed by Vercel and checked against its public keys.
+ */
+export function trustedCallers(): Array<{ teamId: string; project: string }> {
+  return (process.env.CAPABILITY_TRUSTED_CALLERS ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const [teamId, project] = entry.split("/");
+      return { teamId: teamId?.trim() ?? "", project: project?.trim() ?? "" };
+    })
+    .filter((caller) => caller.teamId.startsWith("team_") && caller.project.length > 0);
+}
+
+const OIDC_ISSUER = /^https:\/\/oidc\.vercel\.com(?:\/([a-z0-9-]+))?$/;
+const jwksByIssuer = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
+async function jwksFor(issuer: string) {
+  let jwks = jwksByIssuer.get(issuer);
+  if (!jwks) {
+    const discovery = await fetch(`${issuer}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(5_000) });
+    if (!discovery.ok) throw new Error(`OIDC discovery failed: ${discovery.status}`);
+    const { jwks_uri: jwksUri } = (await discovery.json()) as { jwks_uri?: string };
+    if (!jwksUri?.startsWith("https://oidc.vercel.com/")) throw new Error("unexpected jwks_uri");
+    jwks = createRemoteJWKSet(new URL(jwksUri));
+    jwksByIssuer.set(issuer, jwks);
+  }
+  return jwks;
+}
+
+/** True when the bearer token is a valid production OIDC token from a trusted Vercel project. */
+export async function isTrustedVercelCaller(token: string, callers = trustedCallers()): Promise<boolean> {
+  if (callers.length === 0 || token.split(".").length !== 3) return false;
+  try {
+    const unverified = decodeJwt(token);
+    const issuer = String(unverified.iss ?? "");
+    const match = OIDC_ISSUER.exec(issuer);
+    if (!match) return false;
+    const { payload } = await jwtVerify(token, await jwksFor(issuer), { issuer, algorithms: ["RS256"] });
+    const owner = String(payload.owner ?? "");
+    if (match[1] && match[1] !== owner) return false;
+    if (payload.aud !== `https://vercel.com/${owner}` && !(Array.isArray(payload.aud) && payload.aud.includes(`https://vercel.com/${owner}`))) {
+      return false;
+    }
+    if (payload.environment !== "production") return false;
+    return callers.some((caller) => caller.teamId === payload.owner_id && caller.project === payload.project);
+  } catch {
+    return false;
+  }
+}
+
+function bearerToken(header: string | null): string | null {
+  const match = header ? /^Bearer\s+(.+)$/i.exec(header.trim()) : null;
+  return match ? match[1].trim() : null;
+}
+
 function rpcError(status: number, message: string, headers: Record<string, string> = {}): Response {
   return Response.json({ jsonrpc: "2.0", error: { code: -32001, message }, id: null }, { status, headers });
 }
@@ -81,8 +143,15 @@ function rpcError(status: number, message: string, headers: Record<string, strin
 export function createMcpRoute(definition: CapabilityDefinition) {
   async function POST(request: Request): Promise<Response> {
     const tokens = allowedTokens();
-    if (tokens.length === 0) return rpcError(503, "This capability is not configured: CAPABILITY_TOKENS is empty.");
-    if (!bearerMatches(request.headers.get("authorization"), tokens)) {
+    const callers = trustedCallers();
+    if (tokens.length === 0 && callers.length === 0) {
+      return rpcError(503, "This capability is not configured: set CAPABILITY_TOKENS or CAPABILITY_TRUSTED_CALLERS.");
+    }
+    const header = request.headers.get("authorization");
+    const token = bearerToken(header);
+    const allowed =
+      bearerMatches(header, tokens) || (token !== null && (await isTrustedVercelCaller(token, callers)));
+    if (!allowed) {
       return rpcError(401, "Missing or invalid bearer token.", { "WWW-Authenticate": `Bearer realm="${definition.id}"` });
     }
     const server = buildCapabilityServer(definition);
@@ -106,11 +175,18 @@ export function createMcpRoute(definition: CapabilityDefinition) {
 export function createHealthRoute(definition: CapabilityDefinition) {
   return function GET(): Response {
     const env = Object.fromEntries(
-      [...(definition.requiredEnv ?? []), "CAPABILITY_TOKENS"].map((name) => [name, Boolean(process.env[name]?.trim())]),
+      (definition.requiredEnv ?? []).map((name) => [name, Boolean(process.env[name]?.trim())]),
     );
-    const ready = Object.values(env).every(Boolean);
+    const callerAuth = allowedTokens().length > 0 || trustedCallers().length > 0;
+    const ready = callerAuth && Object.values(env).every(Boolean);
     return Response.json(
-      { status: ready ? "ok" : "degraded", capability: definition.id, version: definition.version, kit: KIT_VERSION, configured: env },
+      {
+        status: ready ? "ok" : "degraded",
+        capability: definition.id,
+        version: definition.version,
+        kit: KIT_VERSION,
+        configured: { ...env, callerAuth },
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   };

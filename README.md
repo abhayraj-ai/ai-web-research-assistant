@@ -130,7 +130,7 @@ This app is also an MCP server, so [agent-hub](https://github.com/abhayraj-ai/ag
 | `search_web` | Top web results with titles, URLs and snippets (about 5 s) | Reads the web |
 | `research_topic` | A 120–300 word brief with numbered citations and a source list (15–40 s) | Reads the web |
 
-- **Endpoint:** `POST /api/mcp` (Streamable HTTP, stateless) with `Authorization: Bearer <token>`. Set the accepted tokens in `CAPABILITY_TOKENS`; the endpoint refuses every request while it is empty.
+- **Endpoint:** `POST /api/mcp` (Streamable HTTP, stateless) with `Authorization: Bearer <token>`. The hub is trusted by its Vercel identity: list its `team_id/project` in `CAPABILITY_TRUSTED_CALLERS` (no shared secret). Other clients can use bearer tokens from `CAPABILITY_TOKENS`. With neither set, the endpoint refuses every request.
 - **Contract:** [`capability.json`](capability.json) declares the tools and their side effects; [`skills/web-research/SKILL.md`](skills/web-research/SKILL.md) tells an agent when to use each one; [`evals/cases.json`](evals/cases.json) holds the checks the hub runs against a deployment.
 - **Health:** `GET /api/health` reports whether the keys are set, never their values.
 - **Safety:** web content is passed to the model inside `<source>` tags with an instruction to ignore anything it says, and only `http(s)` links are kept.
