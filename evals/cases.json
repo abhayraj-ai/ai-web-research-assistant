@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/abhayraj-ai/agent-hub/main/schema/evals.schema.json",
+  "cases": [
+    {
+      "id": "search-returns-links",
+      "tool": "search_web",
+      "arguments": { "query": "Model Context Protocol specification", "max_results": 3 },
+      "expect": { "textIncludes": ["https://"], "maxMs": 20000 }
+    },
+    {
+      "id": "research-cites-sources",
+      "tool": "research_topic",
+      "arguments": { "topic": "What is the Model Context Protocol and who maintains it?", "max_sources": 4 },
+      "expect": { "textIncludes": ["[1]", "Sources:"], "maxMs": 55000 }
+    }
+  ]
+}

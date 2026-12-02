@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/abhayraj-ai/agent-hub/main/schema/capability.schema.json",
+  "schemaVersion": 1,
+  "id": "web-research",
+  "name": "Web Research Agent",
+  "version": "1.0.0",
+  "description": "Searches the web with Tavily and writes short, source-cited research briefs with DeepSeek.",
+  "repository": "abhayraj-ai/ai-web-research-assistant",
+  "status": "experimental",
+  "mcp": { "transport": "streamable-http", "path": "/api/mcp" },
+  "endpoints": { "production": "https://ai-web-research-assistant.vercel.app" },
+  "health": { "path": "/api/health" },
+  "auth": { "type": "bearer" },
+  "tools": [
+    {
+      "name": "search_web",
+      "summary": "Search the web and return the top results with titles, URLs and snippets.",
+      "sideEffects": "reads_external",
+      "timeoutMs": 20000
+    },
+    {
+      "name": "research_topic",
+      "summary": "Research a topic across several web sources and return a short brief with numbered citations.",
+      "sideEffects": "reads_external",
+      "timeoutMs": 55000
+    }
+  ],
+  "skills": [{ "name": "web-research", "path": "skills/web-research/SKILL.md" }],
+  "evals": "evals/cases.json",
+  "limits": { "maxCallsPerMinute": 20 }
+}
