@@ -3,11 +3,14 @@ import { NextResponse } from 'next/server';
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY;
 const TAVILY_API_URL = 'https://api.tavily.com/search';
 
-if (!TAVILY_API_KEY) {
-  throw new Error('TAVILY_API_KEY is not set in environment variables');
-}
 
 export async function POST(req: Request) {
+  if (!TAVILY_API_KEY) {
+    return NextResponse.json(
+      { error: 'Tavily is not configured on this deployment (TAVILY_API_KEY is missing).' },
+      { status: 503 }
+    );
+  }
   try {
     const { query, includeImages, includeImageDescriptions } = await req.json();
 
