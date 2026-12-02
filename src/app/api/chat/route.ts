@@ -3,9 +3,6 @@ import { NextResponse } from 'next/server';
 const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/chat/completions';
 
-if (!DEEPSEEK_API_KEY) {
-  throw new Error('DEEPSEEK_API_KEY is not set in environment variables');
-}
 
 // Set response timeout to 30 seconds
 export const maxDuration = 30;
@@ -15,6 +12,12 @@ export const runtime = 'edge';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
+  if (!DEEPSEEK_API_KEY) {
+    return NextResponse.json(
+      { error: 'DeepSeek is not configured on this deployment (DEEPSEEK_API_KEY is missing).' },
+      { status: 503 }
+    );
+  }
   try {
     const { messages } = await req.json();
 
